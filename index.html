@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -124,7 +125,6 @@ $('loginForm').onsubmit = async event => {
     });
     if (error) throw error;
 
-    const { data: userResult } = await supabase.auth.getUser();
     const { data: adminResult, error: adminError } =
       await supabase.rpc('is_app_admin');
 
@@ -136,14 +136,17 @@ $('loginForm').onsubmit = async event => {
     }
 
     if (!isAdmin) {
-      const { data, error: profileError } = await supabase
-        .from('participants')
-        .select('id,name,username,group_id')
-        .eq('auth_user_id',userResult.user.id)
-        .maybeSingle();
+      const { data: profileRows, error: profileError } =
+        await supabase.rpc('get_my_participant_profile');
 
       if (profileError) throw profileError;
-      if (!data) throw new Error('Geen deelnemersprofiel gevonden bij deze login.');
+
+      const data = Array.isArray(profileRows) ? profileRows[0] : null;
+
+      if (!data) {
+        throw new Error('Geen deelnemersprofiel gevonden bij deze login.');
+      }
+
       participant = data;
     }
 
@@ -151,7 +154,7 @@ $('loginForm').onsubmit = async event => {
     $('application').classList.remove('hidden');
     $('welcome').textContent = isAdmin
       ? 'Beheerdersomgeving'
-      : 'Welkom, ' + (participant.name || participant.username);
+      : 'Welkom, ' + participant.name;
 
     await startApplication();
 
@@ -210,7 +213,7 @@ async function startApplication() {
 async function showParticipants() {
   const [people, groups] = await Promise.all([
     supabase.from('participants')
-      .select('id,name,username,group_id,auth_user_id')
+      .select('id,name,group_id')
       .order('name'),
     supabase.from('groups')
       .select('id,name')
@@ -253,13 +256,11 @@ async function showParticipants() {
       <h2>Deelnemers (${people.data.length})</h2>
       <div class="overflow">
         <table>
-          <tr><th>Naam</th><th>Gebruikersnaam</th><th>Groep</th><th>Account</th></tr>
+          <tr><th>Naam</th><th>Groep</th></tr>
           ${people.data.map(p => `
             <tr>
               <td>${safe(p.name)}</td>
-              <td>${safe(p.username)}</td>
               <td>${safe(groupName(p.group_id))}</td>
-              <td>${p.auth_user_id ? 'Gekoppeld' : 'Niet gekoppeld'}</td>
             </tr>`).join('')}
         </table>
       </div>
@@ -466,7 +467,7 @@ async function claimBingo(type) {
 async function showGroup() {
   const {data,error} = await supabase
     .from('participants')
-    .select('name,username')
+    .select('name')
     .eq('group_id',participant.group_id)
     .order('name');
 
@@ -474,7 +475,7 @@ async function showGroup() {
     <section>
       <h2>Mijn groep</h2>
       ${error ? safe(error.message) :
-        (data || []).map(p => `<p>${safe(p.name || p.username)}</p>`).join('')}
+        (data || []).map(p => `<p>${safe(p.name)}</p>`).join('')}
     </section>`;
 }
 
