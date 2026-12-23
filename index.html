@@ -208,12 +208,102 @@ async function startApplication() {
 }
 
 async function showParticipants() {
-  const [people,groups] = await Promise.all([
+  const [people, groups] = await Promise.all([
     supabase.from('participants')
       .select('id,name,username,group_id,auth_user_id')
       .order('name'),
-    supabase.from('groups').select('id,name').order('id')
+    supabase.from('groups')
+      .select('id,name')
+      .order('id')
   ]);
+
+  if (people.error || groups.error) {
+    $('content').innerHTML =
+      `<section>Ophalen mislukt: ${safe((people.error || groups.error).message)}</section>`;
+    return;
+  }
+
+  const groupName = id =>
+    groups.data.find(g => g.id === id)?.name || id;
+
+  $('content').innerHTML = `
+    <section>
+      <h2>Nieuwe deelnemer aanmaken</h2>
+      <form id="createParticipantForm">
+        <label>Naam</label>
+        <input id="newName" required>
+        <label>Gebruikersnaam</label>
+        <input id="newUsername" required minlength="3"
+          pattern="[a-zA-Z0-9_-]+" autocomplete="off">
+        <label>Wachtwoord (minimaal 8 tekens)</label>
+        <input id="newPassword" type="password"
+          required minlength="8" autocomplete="new-password">
+        <label>Groep</label>
+        <select id="newGroup" required>
+          <option value="">Kies een groep</option>
+          ${groups.data.map(g =>
+            `<option value="${g.id}">${safe(g.name)}</option>`
+          ).join('')}
+        </select>
+        <p><button type="submit" id="createButton">Deelnemer aanmaken</button></p>
+        <p id="createMessage" class="message"></p>
+      </form>
+    </section>
+    <section>
+      <h2>Deelnemers (${people.data.length})</h2>
+      <div class="overflow">
+        <table>
+          <tr><th>Naam</th><th>Gebruikersnaam</th><th>Groep</th><th>Account</th></tr>
+          ${people.data.map(p => `
+            <tr>
+              <td>${safe(p.name)}</td>
+              <td>${safe(p.username)}</td>
+              <td>${safe(groupName(p.group_id))}</td>
+              <td>${p.auth_user_id ? 'Gekoppeld' : 'Niet gekoppeld'}</td>
+            </tr>`).join('')}
+        </table>
+      </div>
+    </section>`;
+
+  $('createParticipantForm').onsubmit = async event => {
+    event.preventDefault();
+
+    const button = $('createButton');
+    button.disabled = true;
+    showMessage('createMessage', 'Deelnemer wordt aangemaakt…');
+
+    const { data, error } = await supabase.functions.invoke(
+      'create-participant',
+      {
+        body: {
+          name: $('newName').value.trim(),
+          username: $('newUsername').value.trim().toLowerCase(),
+          password: $('newPassword').value,
+          group_id: Number($('newGroup').value)
+        }
+      }
+    );
+
+    button.disabled = false;
+
+    if (error || data?.error) {
+      showMessage(
+        'createMessage',
+        data?.error || error.message || 'Aanmaken mislukt.'
+      );
+      return;
+    }
+
+    $('createParticipantForm').reset();
+    showMessage(
+      'createMessage',
+      'Deelnemer succesvol aangemaakt!',
+      true
+    );
+
+    await showParticipants();
+  };
+}
 
   if (people.error || groups.error) {
     $('content').innerHTML = `<section>Ophalen mislukt: ${safe((people.error || groups.error).message)}</section>`;
