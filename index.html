@@ -287,13 +287,18 @@ async function showParticipants() {
 
     button.disabled = false;
 
-    if (error || data?.error) {
-      showMessage(
-        'createMessage',
-        data?.error || error.message || 'Aanmaken mislukt.'
-      );
-      return;
-    }
+if (error || data?.error) {
+  console.error('Fout bij aanmaken deelnemer:', error, data);
+
+  showMessage(
+    'createMessage',
+    data?.error ||
+    error?.context?.body?.error ||
+    error?.message ||
+    'Aanmaken mislukt.'
+  );
+  return;
+}
 
     $('createParticipantForm').reset();
     showMessage(
