@@ -453,8 +453,12 @@ async function showCard() {
         }).join('')}
       </div>
       <p id="cardMessage" class="message"></p>
-      <button id="smallBingo">Kleine bingo melden</button>
-      <button id="fullBingo" class="secondary">Grote bingo melden</button>
+<div class="bingo-buttons">
+  <button id="smallBingo">Kleine bingo melden</button>
+  <button id="doubleBingo" class="secondary">Dubbele bingo melden</button>
+  <button id="tripleBingo" class="secondary">Triple bingo melden</button>
+  <button id="superBingo" class="secondary">Super bingo melden</button>
+</div>
     </section>`;
 
   $('content').querySelectorAll('[data-country]').forEach(input => {
@@ -481,7 +485,9 @@ async function showCard() {
   });
 
   $('smallBingo').onclick = () => claimBingo('small');
-  $('fullBingo').onclick = () => claimBingo('full');
+  $('doubleBingo').onclick = () => claimBingo('double');
+  $('tripleBingo').onclick = () => claimBingo('triple');
+  $('superBingo').onclick = () => claimBingo('super');
 }
 
 async function claimBingo(type) {
@@ -489,7 +495,14 @@ async function claimBingo(type) {
     p_card_id:cardId,
     p_bingo_type:type
   });
-  showMessage('cardMessage',error?.message || data || 'Bingomelding verstuurd.',!error);
+
+  if (error) {
+    showMessage('cardMessage',error.message);
+  } else if (data === 'WINNAAR') {
+    showMessage('cardMessage','Gefeliciteerd! Jij bent de winnaar!',true);
+  } else {
+    showMessage('cardMessage',data || 'Er ging iets mis.');
+  }
 }
 
 async function showGroup() {
