@@ -1,146 +1,439 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#173b35">
-  <title>Wereldreis Bingo</title>
-  <style>
-    :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#20332f;background:#f3f5ef}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;background:linear-gradient(145deg,#e8eee5,#f7f5ed)}
-    .wrap{min-height:100vh;display:grid;place-items:center;padding:28px 16px}
-    .panel{width:min(100%,440px);background:#fff;border-radius:22px;padding:34px;box-shadow:0 18px 55px #183d3218}
-    .mark{width:54px;height:54px;border-radius:16px;background:#173b35;color:#f4d98c;display:grid;place-items:center;font-size:27px;margin-bottom:22px}
-    h1{font-size:29px;line-height:1.15;margin:0 0 9px;color:#173b35}
-    .intro{color:#66736d;margin:0 0 27px;line-height:1.5}
-    .switch{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;background:#eff2ed;border-radius:12px;margin-bottom:23px}
-    .switch button{border:0;border-radius:9px;padding:11px 8px;background:transparent;color:#59665f;font-weight:650;cursor:pointer}
-    .switch button[aria-pressed=true]{background:white;color:#173b35;box-shadow:0 1px 5px #142c2015}
-    label{display:block;font-size:13px;font-weight:650;color:#354740;margin:15px 0 7px}
-    input{width:100%;border:1px solid #d8dfd8;border-radius:10px;padding:13px 14px;font:inherit;outline:none}
-    input:focus{border-color:#477b69;box-shadow:0 0 0 3px #477b691c}
-    .submit{width:100%;border:0;border-radius:11px;padding:14px;background:#173b35;color:white;font:inherit;font-weight:700;margin-top:23px;cursor:pointer}
-    .submit:disabled{opacity:.6;cursor:wait}
-    .message{min-height:22px;margin:14px 0 0;font-size:13px;color:#a33b32;line-height:1.5}
-    .foot{font-size:12px;color:#87918b;text-align:center;margin:25px 0 0}
-    [hidden]{display:none!important}
-    @media(max-width:420px){.panel{padding:27px 22px}h1{font-size:26px}}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wereldreis Bingo</title>
+<style>
+body{margin:0;background:#f2f5ef;color:#243b32;font-family:Arial,sans-serif}
+main{max-width:950px;margin:35px auto;padding:16px}
+section{background:white;padding:24px;border-radius:14px;margin-bottom:18px;box-shadow:0 3px 15px #0000000c}
+h1,h2{color:#194638}
+input,button{font:inherit;padding:11px;border-radius:8px}
+input{border:1px solid #ccd8ce;width:100%;box-sizing:border-box;margin:6px 0 14px}
+button{border:0;background:#194638;color:white;cursor:pointer;margin:4px}
+button.secondary{background:#e5eee6;color:#194638}
+button:disabled{opacity:.5}
+.bingo-buttons button.bingo-active:not(:disabled){background:#f2d34f!important;color:#3b3210!important;opacity:1!important}
+.bingo-buttons button.bingo-inactive,.bingo-buttons button:disabled{background:#d7dadd!important;color:#596168!important;opacity:1!important;cursor:not-allowed}
+.hidden{display:none}
+.tabs{margin:15px 0}
+.message{margin-top:12px;color:#a33}
+.good{color:#287348}
+.muted{color:#68776e}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.country{border:1px solid #dce5dc;border-radius:8px;padding:12px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:10px;border-bottom:1px solid #e4e9e4}
+.overflow{overflow-x:auto}
+</style>
 </head>
 <body>
-  <main class="wrap">
-    <section class="panel" aria-labelledby="heading">
-      <div class="mark" aria-hidden="true">⌖</div>
-      <h1 id="heading">De Grote Wereldreis Bingo</h1>
-      <p class="intro">Volg de reis, ontdek nieuwe landen en speel mee met jouw bingokaart.</p>
+<main>
+<section id="login">
+<h1>De Grote Wereldreis Bingo</h1>
+<p class="muted">Volg de reis, bezoek landen en speel mee!</p>
+<div class="tabs">
+<button id="participantTab">Deelnemer</button>
+<button id="adminTab" class="secondary">Beheerder</button>
+</div>
+<form id="loginForm">
+<div id="participantFields">
+<label>Gebruikersnaam</label>
+<input id="username" autocomplete="username" required>
+</div>
+<div id="adminFields" class="hidden">
+<label>E-mailadres beheerder</label>
+<input id="email" type="email" autocomplete="username">
+</div>
+<label>Wachtwoord</label>
+<input id="password" type="password" autocomplete="current-password" required>
+<button id="loginButton" type="submit">Inloggen</button>
+<p id="loginMessage" class="message"></p>
+</form>
+</section>
+<section id="application" class="hidden">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
+<div><h1>Wereldreis Bingo</h1><p id="welcome" class="muted"></p></div>
+<button id="logout">Uitloggen</button>
+</div>
+<div id="navigation"></div>
+<div id="content"></div>
+</section>
+</main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-      <div class="switch" role="group" aria-label="Kies je inlogtype">
-        <button type="button" id="participantTab" aria-pressed="true">Deelnemer</button>
-        <button type="button" id="adminTab" aria-pressed="false">Beheerder</button>
-      </div>
+const supabase = createClient(
+  'https://lmxprblxqxugbpqaqcqp.supabase.co',
+  'sb_publishable_JL_4f0lF8p84RbL6s_OFgA_ItVRmtMY'
+);
+const $ = id => document.getElementById(id);
+let loginMode = 'participant';
+let isAdmin = false;
+let participant = null;
+let cardId = null;
 
-      <form id="loginForm">
-        <div id="participantFields">
-          <label for="username">Gebruikersnaam</label>
-          <input id="username" name="username" autocomplete="username"
-                 autocapitalize="none" spellcheck="false" placeholder="Jouw gebruikersnaam">
-        </div>
-        <div id="adminFields" hidden>
-          <label for="email">E-mailadres</label>
-          <input id="email" name="email" type="email" autocomplete="username"
-                 placeholder="Beheerders e-mailadres">
-        </div>
-        <label for="password">Wachtwoord</label>
-        <input id="password" name="password" type="password"
-               autocomplete="current-password" required placeholder="Wachtwoord">
-        <button class="submit" id="submitButton" type="submit">Inloggen</button>
-        <p class="message" id="message" role="status" aria-live="polite"></p>
-      </form>
-      <p class="foot">Wereldreis Bingo · Samen op avontuur</p>
-    </section>
-  </main>
+function showMessage(id, text, good=false) {
+  $(id).textContent = text || '';
+  $(id).className = good ? 'message good' : 'message';
+}
+function safe(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+function setLoginMode(mode) {
+  loginMode = mode;
+  $('participantFields').classList.toggle('hidden',mode !== 'participant');
+  $('adminFields').classList.toggle('hidden',mode !== 'admin');
+  $('username').required = mode === 'participant';
+  $('email').required = mode === 'admin';
+  $('participantTab').className = mode === 'participant' ? '' : 'secondary';
+  $('adminTab').className = mode === 'admin' ? '' : 'secondary';
+  showMessage('loginMessage','');
+}
+$('participantTab').onclick = () => setLoginMode('participant');
+$('adminTab').onclick = () => setLoginMode('admin');
 
-  <script type="module">
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
-    // Dit is de publieke client-key. Een service_role- of geheime sleutel hoort
-    // nooit in deze browsercode thuis.
-    const SUPABASE_URL = 'https://lmxprblxqxugbpqaqcqp.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_JL_4f0lF8p84RbL6s_OFgA_ItVRmtMY';
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-
-    let loginMode = 'participant';
-    const participantTab = document.querySelector('#participantTab');
-    const adminTab = document.querySelector('#adminTab');
-    const participantFields = document.querySelector('#participantFields');
-    const adminFields = document.querySelector('#adminFields');
-    const username = document.querySelector('#username');
-    const email = document.querySelector('#email');
-    const password = document.querySelector('#password');
-    const form = document.querySelector('#loginForm');
-    const message = document.querySelector('#message');
-    const submitButton = document.querySelector('#submitButton');
-
-    function setMode(mode) {
-      loginMode = mode;
-      const isParticipant = mode === 'participant';
-      participantTab.setAttribute('aria-pressed', String(isParticipant));
-      adminTab.setAttribute('aria-pressed', String(!isParticipant));
-      participantFields.hidden = !isParticipant;
-      adminFields.hidden = isParticipant;
-      username.required = isParticipant;
-      email.required = !isParticipant;
-      message.textContent = '';
-      message.style.color = '#a33b32';
-    }
-
-    participantTab.addEventListener('click', () => setMode('participant'));
-    adminTab.addEventListener('click', () => setMode('admin'));
-
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      message.textContent = '';
-      submitButton.disabled = true;
-      submitButton.textContent = 'Bezig…';
-
-      try {
-        if (loginMode === 'participant') {
-          // Deelnemers loggen straks in met hun eigen gebruikersnaam.
-          // Daarvoor moet eerst de beveiligde username-loginvoorziening
-          // worden toegevoegd. We proberen hier bewust geen e-mailadres
-          // af te leiden of een wachtwoord onveilig op te slaan.
-          throw new Error('Deelnemerslogin wordt aangesloten zodra de beveiligde gebruikersnaam-koppeling is ingericht.');
-        }
-
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.value.trim(),
-          password: password.value
-        });
-        if (error) throw error;
-
-        // De daadwerkelijke beheerderscontrole gebeurt server-side via
-        // public.is_app_admin(), niet op basis van alleen het gekozen tabblad.
-        const { data: isAdmin, error: roleError } =
-          await supabase.rpc('is_app_admin');
-
-        if (roleError || isAdmin !== true) {
-          await supabase.auth.signOut();
-          throw new Error('Dit account heeft geen beheerdersrechten.');
-        }
-
-        message.style.color = '#26734d';
-        message.textContent = 'Beheerder succesvol ingelogd. De beheeromgeving wordt in de volgende stap aangesloten.';
-      } catch (error) {
-        message.style.color = '#a33b32';
-        message.textContent = error.message.includes('Deelnemerslogin')
-          ? 'Deelnemerslogin wordt in de volgende bouwstap aangesloten. Je hoeft hiervoor niets opnieuw in te stellen.'
-          : (error.message || 'Inloggen is niet gelukt. Controleer je gegevens.');
-      } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = 'Inloggen';
-      }
+$('loginForm').onsubmit = async event => {
+  event.preventDefault();
+  $('loginButton').disabled = true;
+  showMessage('loginMessage','Bezig met inloggen…');
+  try {
+    const email = loginMode === 'admin'
+      ? $('email').value.trim()
+      : $('username').value.trim().toLowerCase() + '@wereldreis-bingo.invalid';
+    const { error } = await supabase.auth.signInWithPassword({
+      email, password: $('password').value
     });
-  </script>
+    if (error) throw error;
+    const { data: adminResult, error: adminError } = await supabase.rpc('is_app_admin');
+    isAdmin = !adminError && adminResult === true;
+    if (loginMode === 'admin' && !isAdmin) {
+      await supabase.auth.signOut();
+      throw new Error('Dit account heeft geen beheerdersrechten.');
+    }
+    if (!isAdmin) {
+      const { data: profileRows, error: profileError } =
+        await supabase.rpc('get_my_participant_profile');
+      if (profileError) throw profileError;
+      const data = Array.isArray(profileRows) ? profileRows[0] : null;
+      if (!data) throw new Error('Geen deelnemersprofiel gevonden bij deze login.');
+      participant = data;
+    }
+    $('login').classList.add('hidden');
+    $('application').classList.remove('hidden');
+    $('welcome').textContent = isAdmin ? 'Beheerdersomgeving' : 'Welkom, ' + participant.name;
+    await startApplication();
+  } catch (error) {
+    showMessage('loginMessage',error.message || 'Inloggen mislukt.');
+  } finally {
+    $('loginButton').disabled = false;
+  }
+};
+
+$('logout').onclick = async () => {
+  await supabase.auth.signOut();
+  location.reload();
+};
+function setNavigation(items) {
+  $('navigation').innerHTML = items.map((item,index) =>
+    `<button class="${index ? 'secondary' : ''}" data-page="${item[0]}">${item[1]}</button>`
+  ).join('');
+  $('navigation').querySelectorAll('button').forEach(button => {
+    button.onclick = async () => {
+      $('navigation').querySelectorAll('button').forEach(b =>
+        b.className = b === button ? '' : 'secondary'
+      );
+      await pages[button.dataset.page]();
+    };
+  });
+}
+const pages = {
+  participants: showParticipants,
+  claims: showClaims,
+  overview: showOverview,
+  card: showCard,
+  group: showGroup
+};
+async function startApplication() {
+  if (isAdmin) {
+    setNavigation([
+      ['participants','Deelnemers'],
+      ['claims','Bingomeldingen'],
+      ['overview','Overzicht']
+    ]);
+    await showParticipants();
+  } else {
+    setNavigation([
+      ['card','Mijn bingokaart'],
+      ['group','Mijn groep']
+    ]);
+    await showCard();
+  }
+}
+
+async function showParticipants() {
+  const [people, groups] = await Promise.all([
+    supabase.from('participants').select('id,name,group_id').order('name'),
+    supabase.from('groups').select('id,name').order('id')
+  ]);
+  if (people.error || groups.error) {
+    $('content').innerHTML =
+      `<section>Ophalen mislukt: ${safe((people.error || groups.error).message)}</section>`;
+    return;
+  }
+  const groupName = id => groups.data.find(g => g.id === id)?.name || id;
+  $('content').innerHTML = `
+    <section>
+      <h2>Nieuwe deelnemer aanmaken</h2>
+      <form id="createParticipantForm">
+        <label>Naam</label><input id="newName" required>
+        <label>Gebruikersnaam</label>
+        <input id="newUsername" required minlength="3" pattern="[a-zA-Z0-9_-]+" autocomplete="off">
+        <label>Wachtwoord (minimaal 8 tekens)</label>
+        <input id="newPassword" type="password" required minlength="8" autocomplete="new-password">
+        <label>Groep</label>
+        <select id="newGroup" required>
+          <option value="">Kies een groep</option>
+          ${groups.data.map(g => `<option value="${g.id}">${safe(g.name)}</option>`).join('')}
+        </select>
+        <p><button type="submit" id="createButton">Deelnemer aanmaken</button></p>
+        <p id="createMessage" class="message"></p>
+      </form>
+    </section>
+    <section>
+      <h2>Deelnemers (${people.data.length})</h2>
+      <div class="overflow"><table>
+        <tr><th>Naam</th><th>Groep</th></tr>
+        ${people.data.map(p => `<tr><td>${safe(p.name)}</td><td>${safe(groupName(p.group_id))}</td></tr>`).join('')}
+      </table></div>
+    </section>`;
+  $('createParticipantForm').onsubmit = async event => {
+    event.preventDefault();
+    const button = $('createButton');
+    button.disabled = true;
+    showMessage('createMessage', 'Deelnemer wordt aangemaakt…');
+    let data = null;
+    let error = null;
+    try {
+      const response = await fetch(
+        'https://lmxprblxqxugbpqaqcqp.supabase.co/functions/v1/create-participant',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': 'sb_publishable_JL_4f0lF8p84RbL6s_OFgA_ItVRmtMY',
+            'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session.access_token}`
+          },
+          body: JSON.stringify({
+            name: $('newName').value.trim(),
+            username: $('newUsername').value.trim().toLowerCase(),
+            password: $('newPassword').value,
+            group_id: Number($('newGroup').value)
+          })
+        }
+      );
+      data = await response.json();
+      if (!response.ok) error = { message: data.error || `HTTP ${response.status}` };
+    } catch (e) { error = { message: e.message }; }
+    button.disabled = false;
+    if (error || data?.error) {
+      console.error('Fout bij aanmaken deelnemer:', error, data);
+      showMessage('createMessage',
+        data?.error || error?.context?.body?.error || error?.message || 'Aanmaken mislukt.');
+      return;
+    }
+    $('createParticipantForm').reset();
+    showMessage('createMessage','Deelnemer succesvol aangemaakt!',true);
+    await showParticipants();
+  };
+}
+
+async function showClaims() {
+  const {data,error} = await supabase.from('bingo_claims')
+    .select('id,participant_id,bingo_type,status,claimed_at,review_note')
+    .order('claimed_at',{ascending:false});
+  if (error) {
+    $('content').innerHTML = `<section>Ophalen mislukt: ${safe(error.message)}</section>`;
+    return;
+  }
+  const ids = [...new Set(data.map(c => c.participant_id))];
+  const {data:people} = ids.length
+    ? await supabase.from('participants').select('id,name').in('id',ids)
+    : {data:[]};
+  $('content').innerHTML = `
+    <section><h2>Bingomeldingen</h2>
+      ${data.length ? `<div class="overflow"><table>
+        <tr><th>Deelnemer</th><th>Type</th><th>Status</th><th>Datum</th><th>Actie</th></tr>
+        ${data.map(c => `<tr>
+          <td>${safe(people?.find(p => p.id === c.participant_id)?.name || c.participant_id)}</td>
+          <td>${safe(c.bingo_type)}</td><td>${safe(c.status)}</td>
+          <td>${new Date(c.claimed_at).toLocaleString('nl-NL')}</td>
+          <td>${c.status === 'pending' ? `
+            <button data-claim="${c.id}" data-decision="approved">Goedkeuren</button>
+            <button class="secondary" data-claim="${c.id}" data-decision="rejected">Afwijzen</button>
+          ` : safe(c.review_note || 'Afgehandeld')}</td>
+        </tr>`).join('')}
+      </table></div>` : '<p>Nog geen bingomeldingen.</p>'}
+    </section>`;
+  $('content').querySelectorAll('[data-claim]').forEach(button => {
+    button.onclick = async () => {
+      const note = prompt('Eventuele toelichting:') || '';
+      const {error} = await supabase.rpc('review_bingo_claim',{
+        p_claim_id:Number(button.dataset.claim),
+        p_decision:button.dataset.decision,
+        p_note:note
+      });
+      if (error) alert(error.message);
+      else await showClaims();
+    };
+  });
+}
+async function showOverview() {
+  const [people,marks,claims] = await Promise.all([
+    supabase.from('participants').select('id',{count:'exact',head:true}),
+    supabase.from('checkmarks').select('id',{count:'exact',head:true}),
+    supabase.from('bingo_claims').select('id',{count:'exact',head:true}).eq('status','pending')
+  ]);
+  $('content').innerHTML = `
+    <div class="grid">
+      <section><h2>Deelnemers</h2><h1>${people.count ?? '—'}</h1></section>
+      <section><h2>Afgevinkte landen</h2><h1>${marks.count ?? '—'}</h1></section>
+      <section><h2>Open bingomeldingen</h2><h1>${claims.count ?? '—'}</h1></section>
+    </div>`;
+}
+
+async function updateBingoButtons() {
+  const { data: status, error: statusError } = await supabase.rpc('get_bingo_status', {
+    p_card_id: cardId
+  });
+  const { data: winners, error: winnersError } = await supabase
+    .from('group_winners').select('bingo_type').eq('group_id', participant.group_id);
+
+  const buttonLevels = [
+    ['smallBingo', 'small', 1],
+    ['doubleBingo', 'double', 2],
+    ['tripleBingo', 'triple', 3],
+    ['superBingo', 'super', 4]
+  ];
+  if (statusError || winnersError) {
+    buttonLevels.forEach(([id]) => {
+      $(id).disabled = true;
+      $(id).className = 'bingo-inactive';
+    });
+    showMessage('cardMessage',
+      'Bingostatus ophalen mislukt: ' + (statusError?.message || winnersError?.message));
+    return;
+  }
+  const rank = { none: 0, small: 1, double: 2, triple: 3, super: 4 };
+  const achievedLevel = rank[status] ?? 0;
+  const wonTypes = new Set((winners || []).map(w => w.bingo_type));
+  buttonLevels.forEach(([id, type, requiredLevel]) => {
+    const active = achievedLevel >= requiredLevel && !wonTypes.has(type);
+    $(id).disabled = !active;
+    $(id).className = active ? 'bingo-active' : 'bingo-inactive';
+  });
+}
+
+async function showCard() {
+  const {data:card,error} = await supabase.from('cards').select('id')
+    .eq('participant_id',participant.id).maybeSingle();
+  if (error || !card) {
+    $('content').innerHTML = '<section>Je bingokaart is nog niet beschikbaar.</section>';
+    return;
+  }
+  cardId = card.id;
+  const [cells,marks] = await Promise.all([
+    supabase.from('card_countries').select('position,country_id')
+      .eq('card_id',cardId).order('position'),
+    supabase.from('checkmarks').select('country_id').eq('card_id',cardId)
+  ]);
+  if (cells.error || marks.error) {
+    $('content').innerHTML = '<section>De bingokaart kon niet worden opgehaald.</section>';
+    return;
+  }
+  const countryIds = cells.data.map(c => c.country_id);
+  const {data:countries,error:countryError} = await supabase.from('countries')
+    .select('id,name,is_active,visited').in('id',countryIds);
+  if (countryError) {
+    $('content').innerHTML = `<section>Landen ophalen mislukt: ${safe(countryError.message)}</section>`;
+    return;
+  }
+  const checked = new Set(marks.data.map(m => m.country_id));
+  const countryById = new Map(countries.map(c => [c.id,c]));
+  $('content').innerHTML = `
+    <section>
+      <h2>Mijn bingokaart</h2>
+      <p class="muted">Vink een land aan zodra je het hebt bezocht.</p>
+      <div class="grid">
+        ${cells.data.map(cell => {
+          const country = countryById.get(cell.country_id);
+          return `<label class="country">
+            <input type="checkbox" data-country="${cell.country_id}"
+              ${checked.has(cell.country_id) ? 'checked' : ''}
+              ${!country?.is_active || !country?.visited ? 'disabled' : ''}>
+            ${safe(country?.name || 'Onbekend land')}
+            <span class="muted">(${cell.position})</span>
+          </label>`;
+        }).join('')}
+      </div>
+      <p id="cardMessage" class="message"></p>
+      <div class="bingo-buttons">
+        <button id="smallBingo" class="bingo-inactive" disabled>Kleine bingo melden</button>
+        <button id="doubleBingo" class="bingo-inactive" disabled>Dubbele bingo melden</button>
+        <button id="tripleBingo" class="bingo-inactive" disabled>Triple bingo melden</button>
+        <button id="superBingo" class="bingo-inactive" disabled>Super bingo melden</button>
+      </div>
+    </section>`;
+  $('content').querySelectorAll('[data-country]').forEach(input => {
+    input.onchange = async () => {
+      if (!input.checked) {
+        input.checked = true;
+        showMessage('cardMessage',
+          'Een land kan momenteel niet via deze kaart worden uitgevinkt. Neem contact op met de beheerder.');
+        return;
+      }
+      const {data,error} = await supabase.rpc('mark_country',{
+        p_card_id:cardId, p_country_id:Number(input.dataset.country)
+      });
+      if (error || data === 'error') {
+        input.checked = false;
+        showMessage('cardMessage',error?.message || data || 'Opslaan mislukt.');
+      } else {
+        showMessage('cardMessage','Land opgeslagen!',true);
+        await updateBingoButtons();
+      }
+    };
+  });
+  $('smallBingo').onclick = () => claimBingo('small');
+  $('doubleBingo').onclick = () => claimBingo('double');
+  $('tripleBingo').onclick = () => claimBingo('triple');
+  $('superBingo').onclick = () => claimBingo('super');
+  await updateBingoButtons();
+}
+
+async function claimBingo(type) {
+  const {data,error} = await supabase.rpc('claim_bingo_winner',{
+    p_card_id:cardId, p_bingo_type:type
+  });
+  if (error) showMessage('cardMessage',error.message);
+  else if (data === 'WINNAAR')
+    showMessage('cardMessage','Gefeliciteerd! Jij bent de winnaar!',true);
+  else showMessage('cardMessage',data || 'Er ging iets mis.');
+  await updateBingoButtons();
+}
+
+async function showGroup() {
+  const {data,error} = await supabase.from('participants')
+    .select('name').eq('group_id',participant.group_id).order('name');
+  $('content').innerHTML = `
+    <section><h2>Mijn groep</h2>
+      ${error ? safe(error.message) : (data || []).map(p => `<p>${safe(p.name)}</p>`).join('')}
+    </section>`;
+}
+setLoginMode('participant');
+</script>
 </body>
 </html>
