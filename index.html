@@ -398,6 +398,28 @@ async function showOverview() {
     </div>`;
 }
 
+  async function updateBingoButtons() {
+  const { data: status, error } = await supabase.rpc('get_bingo_status', {
+    p_card_id: cardId
+  });
+
+  const buttons = ['smallBingo', 'doubleBingo', 'tripleBingo', 'superBingo'];
+
+  if (error) {
+    buttons.forEach(id => $(id).disabled = true);
+    showMessage('cardMessage', 'Bingoniveau ophalen mislukt: ' + error.message);
+    return;
+  }
+
+  const rank = { none: 0, small: 1, double: 2, triple: 3, super: 4 };
+  const level = rank[status] ?? 0;
+
+  $('smallBingo').disabled = level < 1;
+  $('doubleBingo').disabled = level < 2;
+  $('tripleBingo').disabled = level < 3;
+  $('superBingo').disabled = level < 4;
+}
+  
 async function showCard() {
   const {data:card,error} = await supabase
     .from('cards').select('id')
@@ -479,7 +501,8 @@ async function showCard() {
         input.checked = false;
         showMessage('cardMessage',error?.message || data || 'Opslaan mislukt.');
       } else {
-        showMessage('cardMessage','Land opgeslagen!',true);
+        showMessage('cardMessage', 'Land opgeslagen!', true);
+        await updateBingoButtons();
       }
     };
   });
@@ -488,6 +511,7 @@ async function showCard() {
   $('doubleBingo').onclick = () => claimBingo('double');
   $('tripleBingo').onclick = () => claimBingo('triple');
   $('superBingo').onclick = () => claimBingo('super');
+  await updateBingoButtons();
 }
 
 async function claimBingo(type) {
