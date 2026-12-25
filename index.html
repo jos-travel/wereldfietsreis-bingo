@@ -14,7 +14,8 @@ input{border:1px solid #ccd8ce;width:100%;box-sizing:border-box;margin:6px 0 14p
 button{border:0;background:#194638;color:white;cursor:pointer;margin:4px}
 button.secondary{background:#e5eee6;color:#194638}
 button:disabled{opacity:.5}
-.bingo-buttons button.bingo-active:not(:disabled){background:#f2d34f!important;color:#3b3210!important;opacity:1!important}
+.bingo-buttons button{background:#d7dadd!important;color:#596168!important;opacity:1!important}
+.bingo-buttons button.bingo-active:not(:disabled){background:#f2d34f!important;color:#3b3210!important;opacity:1!important;cursor:pointer}
 .bingo-buttons button.bingo-inactive,.bingo-buttons button:disabled{background:#d7dadd!important;color:#596168!important;opacity:1!important;cursor:not-allowed}
 .hidden{display:none}
 .tabs{margin:15px 0}
@@ -370,10 +371,11 @@ async function showCard() {
       <div class="grid">
         ${cells.data.map(cell => {
           const country = countryById.get(cell.country_id);
+          const mayCheck = country?.is_active === true && country?.visited === true;
           return `<label class="country">
             <input type="checkbox" data-country="${cell.country_id}"
               ${checked.has(cell.country_id) ? 'checked' : ''}
-              ${!country?.is_active || !country?.visited ? 'disabled' : ''}>
+              ${!mayCheck ? 'disabled' : ''}>
             ${safe(country?.name || 'Onbekend land')}
             <span class="muted">(${cell.position})</span>
           </label>`;
@@ -389,6 +391,15 @@ async function showCard() {
     </section>`;
   $('content').querySelectorAll('[data-country]').forEach(input => {
     input.onchange = async () => {
+      const country = countryById.get(Number(input.dataset.country));
+      const mayCheck = country?.is_active === true && country?.visited === true;
+      if (!mayCheck) {
+        input.checked = false;
+        input.disabled = true;
+        showMessage('cardMessage',
+          'Dit land is nog niet als bezocht vrijgegeven en kan daarom niet worden aangevinkt.');
+        return;
+      }
       if (!input.checked) {
         input.checked = true;
         showMessage('cardMessage',
