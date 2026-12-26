@@ -15,8 +15,9 @@ button{border:0;background:#194638;color:white;cursor:pointer;margin:4px}
 button.secondary{background:#e5eee6;color:#194638}
 button:disabled{opacity:.5}
 .bingo-buttons button{background:#d7dadd!important;color:#596168!important;opacity:1!important}
-.bingo-buttons button.bingo-active:not(:disabled){background:#f2d34f!important;color:#3b3210!important;opacity:1!important;cursor:pointer}
-.bingo-buttons button.bingo-inactive,.bingo-buttons button:disabled{background:#d7dadd!important;color:#596168!important;opacity:1!important;cursor:not-allowed}
+.bingo-buttons button.bingo-active:not(:disabled){background:#27834b!important;color:#fff!important;opacity:1!important;cursor:pointer}
+.bingo-buttons button.bingo-lost:disabled{background:#c94747!important;color:#fff!important;opacity:1!important;cursor:not-allowed}
+.bingo-buttons button.bingo-pending:disabled,.bingo-buttons button.bingo-won:disabled,.bingo-buttons button.bingo-inactive:disabled,.bingo-buttons button:disabled{background:#d7dadd!important;color:#596168!important;opacity:1!important;cursor:not-allowed}
 .hidden{display:none}
 .tabs{margin:15px 0}
 .message{margin-top:12px;color:#a33}
@@ -310,34 +311,61 @@ async function updateBingoButtons() {
   const { data: status, error: statusError } = await supabase.rpc('get_bingo_status', {
     p_card_id: cardId
   });
-  const { data: winners, error: winnersError } = await supabase
-    .from('group_winners').select('bingo_type').eq('group_id', participant.group_id);
-
+  const [winnerResult, claimResult] = await Promise.all([
+    supabase.from('group_winners').select('bingo_type,participant_id')
+      .eq('group_id', participant.group_id),
+    supabase.from('bingo_claims').select('bingo_type,status')
+      .eq('card_id', cardId)
+  ]);
+  const winnersError = winnerResult.error;
+  const claimsError = claimResult.error;
   const buttonLevels = [
     ['smallBingo', 'small', 1],
     ['doubleBingo', 'double', 2],
     ['tripleBingo', 'triple', 3],
     ['superBingo', 'super', 4]
   ];
-  if (statusError || winnersError) {
+  if (statusError || winnersError || claimsError) {
     buttonLevels.forEach(([id]) => {
       $(id).disabled = true;
       $(id).className = 'bingo-inactive';
     });
     showMessage('cardMessage',
-      'Bingostatus ophalen mislukt: ' + (statusError?.message || winnersError?.message));
+      'Bingostatus ophalen mislukt: ' + (statusError?.message || winnersError?.message || claimsError?.message));
     return;
   }
   const rank = { none: 0, small: 1, double: 2, triple: 3, super: 4 };
   const achievedLevel = rank[status] ?? 0;
-  const wonTypes = new Set((winners || []).map(w => w.bingo_type));
+  const winners = winnerResult.data || [];
+  const claims = claimResult.data || [];
   buttonLevels.forEach(([id, type, requiredLevel]) => {
-    const active = achievedLevel >= requiredLevel && !wonTypes.has(type);
-    $(id).disabled = !active;
-    $(id).className = active ? 'bingo-active' : 'bingo-inactive';
+    const button = $(id);
+    const reached = achievedLevel >= requiredLevel;
+    const winner = winners.find(w => w.bingo_type === type);
+    const ownWin = winner?.participant_id === participant.id;
+    const pending = claims.some(c => c.bingo_type === type && c.status === 'pending');
+    const alreadyReviewed = claims.some(c => c.bingo_type === type && c.status === 'approved');
+
+    button.disabled = true;
+    if (!reached) {
+      button.className = 'bingo-inactive';
+      button.textContent = ({small:'Kleine bingo melden',double:'Dubbele bingo melden',triple:'Triple bingo melden',super:'Super bingo melden'})[type];
+    } else if (ownWin || alreadyReviewed) {
+      button.className = 'bingo-won';
+      button.textContent = 'Bingo gewonnen!';
+    } else if (pending) {
+      button.className = 'bingo-pending';
+      button.textContent = 'Melding in behandeling';
+    } else if (winner) {
+      button.className = 'bingo-lost';
+      button.textContent = 'Helaas, iemand was je voor';
+    } else {
+      button.className = 'bingo-active';
+      button.disabled = false;
+      button.textContent = ({small:'Kleine bingo melden',double:'Dubbele bingo melden',triple:'Triple bingo melden',super:'Super bingo melden'})[type];
+    }
   });
 }
-
 async function showCard() {
   const {data:card,error} = await supabase.from('cards').select('id')
     .eq('participant_id',participant.id).maybeSingle();
@@ -426,16 +454,48 @@ async function showCard() {
 }
 
 async function claimBingo(type) {
-  const {data,error} = await supabase.rpc('claim_bingo_winner',{
-    p_card_id:cardId, p_bingo_type:type
+  // Een deelnemer dient een melding in; de beheerder controleert daarna
+  // de volgorde van de WhatsApp-claims en keurt de juiste melding goed.
+  const { data: status, error: statusError } = await supabase.rpc('get_bingo_status', {
+    p_card_id: cardId
   });
-  if (error) showMessage('cardMessage',error.message);
-  else if (data === 'WINNAAR')
-    showMessage('cardMessage','Gefeliciteerd! Jij bent de winnaar!',true);
-  else showMessage('cardMessage',data || 'Er ging iets mis.');
+  if (statusError) {
+    showMessage('cardMessage', statusError.message);
+    return;
+  }
+  const rank = { none: 0, small: 1, double: 2, triple: 3, super: 4 };
+  const required = { small: 1, double: 2, triple: 3, super: 4 };
+  if ((rank[status] || 0) < required[type]) {
+    showMessage('cardMessage', 'Dit bingoniveau is nog niet bereikt.');
+    await updateBingoButtons();
+    return;
+  }
+  const { data: existing, error: existingError } = await supabase.from('bingo_claims')
+    .select('id,status').eq('card_id', cardId).eq('bingo_type', type);
+  if (existingError) {
+    showMessage('cardMessage', existingError.message);
+    return;
+  }
+  if ((existing || []).some(c => c.status === 'pending' || c.status === 'approved')) {
+    showMessage('cardMessage', 'Voor dit bingoniveau staat al een melding geregistreerd.');
+    await updateBingoButtons();
+    return;
+  }
+  const { error } = await supabase.from('bingo_claims').insert({
+    card_id: cardId,
+    participant_id: participant.id,
+    group_id: participant.group_id,
+    bingo_type: type,
+    status: 'pending'
+  });
+  if (error) {
+    showMessage('cardMessage', 'Melding opslaan mislukt: ' + error.message);
+  } else {
+    showMessage('cardMessage',
+      'Je bingomelding is geregistreerd. De beheerder controleert de volgorde van de WhatsApp-claims.', true);
+  }
   await updateBingoButtons();
 }
-
 async function showGroup() {
   const {data,error} = await supabase.from('participants')
     .select('name').eq('group_id',participant.group_id).order('name');
