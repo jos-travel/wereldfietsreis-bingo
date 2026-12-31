@@ -383,16 +383,19 @@ async function showCard() {
  'Een land kan momenteel niet via deze kaart worden uitgevinkt. Neem contact op met de beheerder.');
  return;
  }
+ input.disabled = true;
+ showMessage('cardMessage','Land wordt opgeslagen...');
  const {data,error} = await supabase.rpc('mark_country',{
  p_card_id:cardId, p_country_id:Number(input.dataset.country)
  });
- if (error || data === 'error') {
+ if (error || data !== 'Afstreping gelukt') {
  input.checked = false;
  showMessage('cardMessage',error?.message || data || 'Opslaan mislukt.');
  } else {
  showMessage('cardMessage','Land opgeslagen!',true);
  await updateBingoButtons();
  }
+ input.disabled = false;
  };
  });
  $('smallBingo').onclick = () => claimBingo('small');
