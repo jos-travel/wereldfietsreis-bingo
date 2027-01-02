@@ -15,13 +15,7 @@ button{border:0;background:#194638;color:white;cursor:pointer;margin:4px}
 button.secondary{background:#e5eee6;color:#194638}
 button:disabled{opacity:.5}
 .bingo-buttons button{background:#d7dadd!important;color:#596168!important;opacity:1!important}
-.bingo-buttons button.bingo-won:disabled{
- background:#e6b82f!important;
- color:#243b32!important;
- opacity:1!important;
- cursor:default;
-}
- .bingo-buttons button.bingo-lost:disabled{background:#c94747!important;color:#fff!important;opacity:1!important;cursor:not-allowed}
+.bingo-buttons button.bingo-lost:disabled{background:#c94747!important;color:#fff!important;opacity:1!important;cursor:not-allowed}
 .bingo-buttons button.bingo-pending:disabled,.bingo-buttons button.bingo-won:disabled,.bingo-buttons button.bingo-inactive:disabled,.bingo-buttons button:disabled{background:#d7dadd!important;color:#596168!important;opacity:1!important;cursor:not-allowed}
 .hidden{display:none}
 .tabs{margin:15px 0}
@@ -33,6 +27,12 @@ button:disabled{opacity:.5}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:10px;border-bottom:1px solid #e4e9e4}
 .overflow{overflow-x:auto}
+ .bingo-buttons button.bingo-won:disabled{
+ background:#e6b82f!important;
+ color:#243b32!important;
+ opacity:1!important;
+ cursor:default;
+}
 </style>
 </head>
 <body>
