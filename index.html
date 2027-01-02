@@ -75,6 +75,7 @@ let loginMode = 'participant';
 let isAdmin = false;
 let participant = null;
 let cardId = null;
+let releasePreview = null;
 
 function showMessage(id, text, good=false) {
  $(id).textContent = text || '';
@@ -153,6 +154,7 @@ function setNavigation(items) {
  });
 }
 const pages = {
+ release: showReleaseCountry,
  participants: showParticipants,
  overview: showOverview,
  card: showCard,
@@ -162,6 +164,7 @@ async function startApplication() {
  if (isAdmin) {
  setNavigation([
  ['participants','Deelnemers'],
+ ['release','Landen vrijgeven'],
  ['overview','Overzicht']
  ]);
  await showParticipants();
@@ -171,6 +174,122 @@ async function startApplication() {
  ['group','Mijn groep']
  ]);
  await showCard();
+ }
+}
+
+async function showReleaseCountry() {
+ releasePreview = null;
+ $('content').innerHTML = `
+ <section>
+  <h2>Land vrijgeven</h2>
+  <p>Vul de naam in van het land dat je hebt bereikt. De termijn van zeven dagen begint pas wanneer je de vrijgave bevestigt.</p>
+  <form id="releaseForm">
+   <label>Land</label>
+   <input id="releaseCountryName" required maxlength="100" placeholder="Bijvoorbeeld: Albanië" autocomplete="off">
+   <button id="previewReleaseButton" type="submit">Controleer land</button>
+  </form>
+  <div id="releasePreview"></div>
+  <p id="releaseMessage" class="message"></p>
+ </section>`;
+ $('releaseForm').onsubmit = async event => {
+  event.preventDefault();
+  const name = $('releaseCountryName').value.trim();
+  const button = $('previewReleaseButton');
+  button.disabled = true;
+  releasePreview = null;
+  $('releasePreview').innerHTML = '';
+  showMessage('releaseMessage','Land wordt gecontroleerd...');
+  try {
+   const {data,error} = await supabase.rpc('preview_country_release',{
+    p_country_name:name
+   });
+   if (error) throw error;
+   if (!data || data.status !== 'ready') {
+    const messages = {
+     invalid_name:'Vul eerst een landnaam in.',
+     duplicate_name:'Deze naam komt meerdere keren voor in de landentabel. Los dat eerst op in de database.',
+     already_released:'Dit land is al eerder vrijgegeven.',
+     no_replacement:'Er is geen geschikt vervangingsland meer beschikbaar.'
+    };
+    showMessage('releaseMessage',messages[data?.status] || 'De controle is niet gelukt.');
+    return;
+   }
+   releasePreview = {name, data};
+   const replacement = data.needs_replacement
+    ? `<p><strong>Let op:</strong> <strong>${safe(data.replacement_name)}</strong> wordt op alle bingokaarten vervangen door <strong>${safe(data.country_name)}</strong>.</p>`
+    : '<p>Dit land staat al op de actieve bingokaarten. Er wordt geen ander land vervangen.</p>';
+   const typeText = data.is_new_country
+    ? 'Dit is een nieuw land. Het wordt aan de landenlijst toegevoegd.'
+    : (data.needs_replacement
+       ? 'Dit land staat al in de database, maar is momenteel niet actief.'
+       : 'Dit land staat al actief op de bingokaarten.');
+   $('releasePreview').innerHTML = `
+    <div class="country" style="margin-top:14px">
+     <h3>Controleresultaat</h3>
+     <p><strong>${safe(data.country_name)}</strong></p>
+     <p>${typeText}</p>
+     ${replacement}
+     <p class="muted">De vrijgave start pas na jouw bevestiging en blijft zeven dagen open.</p>
+     <button id="confirmReleaseButton">Bevestig vrijgave</button>
+     <button id="cancelReleaseButton" class="secondary">Annuleren</button>
+    </div>`;
+   $('confirmReleaseButton').onclick = confirmCountryRelease;
+   $('cancelReleaseButton').onclick = () => {
+    releasePreview = null;
+    $('releasePreview').innerHTML = '';
+    showMessage('releaseMessage','Vrijgave geannuleerd.');
+   };
+   showMessage('releaseMessage','Controle afgerond. Controleer de informatie en bevestig als alles klopt.',true);
+  } catch (error) {
+   showMessage('releaseMessage','Controleren mislukt: ' + (error.message || error));
+  } finally {
+   button.disabled = false;
+  }
+ };
+ $('releaseCountryName').oninput = () => {
+  releasePreview = null;
+  $('releasePreview').innerHTML = '';
+  showMessage('releaseMessage','');
+ };
+}
+
+async function confirmCountryRelease() {
+ if (!releasePreview) return;
+ const button = $('confirmReleaseButton');
+ button.disabled = true;
+ showMessage('releaseMessage','Vrijgave wordt verwerkt...');
+ const {name,data:preview} = releasePreview;
+ try {
+  const {data,error} = await supabase.rpc('release_country',{
+   p_country_name:name,
+   p_expected_old_country_id:preview.needs_replacement
+    ? preview.replacement_id
+    : null
+  });
+  if (error) throw error;
+  if (data?.status === 'success') {
+   const replacementText = data.replacement_name
+    ? ` Vervangen land: ${data.replacement_name}.`
+    : '';
+   releasePreview = null;
+   $('releasePreview').innerHTML = '';
+   $('releaseForm').reset();
+   showMessage('releaseMessage',
+    `${data.country_name} is succesvol vrijgegeven voor zeven dagen.${replacementText}`,true);
+  } else {
+   const messages = {
+    preview_changed:'De situatie is ondertussen veranderd. Controleer het land opnieuw voordat je vrijgeeft.',
+    preview_required:'Voer eerst opnieuw de controle uit.',
+    already_released:'Dit land is inmiddels al eerder vrijgegeven.',
+    invalid_name:'De landnaam is ongeldig.'
+   };
+   releasePreview = null;
+   $('releasePreview').innerHTML = '';
+   showMessage('releaseMessage',messages[data?.status] || 'De vrijgave is niet uitgevoerd.');
+  }
+ } catch (error) {
+  showMessage('releaseMessage','Vrijgeven mislukt: ' + (error.message || error));
+  button.disabled = false;
  }
 }
 
