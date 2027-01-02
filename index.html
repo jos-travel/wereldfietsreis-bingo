@@ -472,7 +472,7 @@ async function showCard() {
  <input type="checkbox" data-country="${cell.country_id}"
  ${checked.has(cell.country_id) ? 'checked' : ''}
  ${!mayCheck ? 'disabled' : ''}>
- ${safe(country?.name || 'Onbekend land')}
+ ${country?.visited === true ? safe(country.name) : '?'}
  <span class="muted">(${cell.position})</span>
  </label>`;
  }).join('')}
